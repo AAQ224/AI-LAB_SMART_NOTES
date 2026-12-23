@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Smart Notes{% endblock %}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; color: #222; }
+    a { color: #0b5cad; }
+    input[type=text], textarea { width: 100%; box-sizing: border-box; padding: 0.5rem; font: inherit; }
+    button { padding: 0.5rem 1rem; font: inherit; cursor: pointer; }
+    .box { background: #eef5fc; border-radius: 8px; padding: 0.75rem 1rem; margin: 1rem 0; }
+    .message { background: #fdecea; border-radius: 8px; padding: 0.75rem 1rem; }
+  </style>
+</head>
+<body>
+  <p><a href="{% url 'note_list' %}">All notes</a> | <a href="{% url 'note_create' %}">New note</a></p>
+
+  {% for message in messages %}
+    <p class="message">{{ message }}</p>
+  {% endfor %}
+
+  {% block content %}{% endblock %}
+</body>
+</html>

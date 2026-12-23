@@ -1,0 +1,29 @@
+[
+  {
+    "model": "notes.note",
+    "pk": 1,
+    "fields": {
+      "title": "Python lists and dictionaries",
+      "body": "A list keeps items in order. You reach an item by its position, starting at 0. Use append() to add an item at the end and pop() to remove the last one.\n\nA dictionary stores pairs: a key and a value. You reach a value by its key, not by its position. Use get() when the key may be missing, because get() returns None instead of raising a KeyError.\n\nUse a list when the order matters. Use a dictionary when you want to look something up by name.",
+      "created_at": "2026-01-05T09:00:00Z"
+    }
+  },
+  {
+    "model": "notes.note",
+    "pk": 2,
+    "fields": {
+      "title": "How a Django request works",
+      "body": "The browser sends a request to a URL. Django looks in urls.py to find which view matches that URL. The view is a Python function. It can read data from the database through a model.\n\nThe view then gives the data to a template. The template builds the HTML page. Django sends the page back to the browser as the response.\n\nIf no URL matches, Django returns a 404 page. If the view has an error, Django returns a 500 page, or the yellow error page when DEBUG is True.",
+      "created_at": "2026-01-06T09:00:00Z"
+    }
+  },
+  {
+    "model": "notes.note",
+    "pk": 3,
+    "fields": {
+      "title": "Team meeting about the school website",
+      "body": "We met on Monday to plan the new school website. Sara will design the home page. Omar will write the models for courses and students. Lina will collect the photos from the last event.\n\nThe first version must be ready on 20 March. We decided to use Django and SQLite for now. We will move to PostgreSQL later if the site gets many users.\n\nOpen question: who will write the text for the About page?",
+      "created_at": "2026-01-07T09:00:00Z"
+    }
+  }
+]
