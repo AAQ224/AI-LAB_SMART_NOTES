@@ -5,6 +5,10 @@ from .forms import NoteForm
 from .models import Note
 
 
+def about(request):
+    return render(request, "notes/about.html")
+
+
 def note_list(request):
     query = request.GET.get("q", "").strip()
     notes = Note.objects.order_by("-created_at")
