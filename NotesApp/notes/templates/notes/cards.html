@@ -1,0 +1,7 @@
+{% load i18n %}
+<article class="panel deck">
+<div class="row"><h2><svg aria-hidden="true"><use href="#cards"/></svg> {% translate "Flashcards" %}</h2><output dir="ltr"></output></div>
+<progress aria-label="{{ rtl|yesno:'تقدم المراجعة,Review progress' }}" max="{{ cards|length }}" value="1"></progress>
+{% for card in cards %}<details><summary><span class="side">{{ rtl|yesno:"سؤال,Question" }}</span><bdi>{{ card.question }}</bdi><small><svg><use href="#turn"/></svg> {% translate "Flip card" %}</small></summary><p><span class="side">{{ rtl|yesno:"إجابة,Answer" }}</span><bdi>{{ card.answer }}</bdi></p></details>{% endfor %}
+<div class="row controls"><button data-step="-1">{% translate "Previous" %}</button><button data-step="0">{% translate "Shuffle" %}</button><button data-step="1">{% translate "Next" %}</button></div>
+{% include "notes/provider.html" with provider=card_provider %}</article>

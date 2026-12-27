@@ -1,0 +1,9 @@
+{% load i18n %}
+<section id="results" aria-live="polite">
+{% if form.errors or error %}<div role="alert">{{ form.errors }}{{ error }} {% include "notes/status.html" %}</div>{% endif %}
+{% if summary %}<article class="panel"><h2>{% translate "AI summary" %}</h2>
+<ul class="copyable" dir="auto">{% for point in summary %}<li>{{ point }}</li>{% endfor %}</ul>
+{% include "notes/provider.html" with provider=summary_provider copy=True %}</article>{% endif %}
+{% if tag_provider %}<article class="panel">{% translate "Tags updated" %}{% include "notes/provider.html" with provider=tag_provider %}</article>{% endif %}
+{% if cards %}{% include "notes/cards.html" %}{% endif %}
+</section>

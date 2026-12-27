@@ -1,35 +1,60 @@
-<!DOCTYPE html>
-<html lang="en">
+{% load static i18n %}
+{% get_current_language as lang %}{% get_current_language_bidi as rtl %}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ rtl|yesno:'rtl,ltr' }}">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Smart Notes{% endblock %}</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; color: #222; }
-    a { color: #0b5cad; }
-    input[type=text], textarea { width: 100%; box-sizing: border-box; padding: 0.5rem; font: inherit; }
-    form { margin-block: 0.75rem; }
-    summary { cursor: pointer; font-weight: 600; }
-    body { overflow-wrap: anywhere; }
-    select { max-width: 100%; font: inherit; }
-    button { padding: 0.5rem 1rem; font: inherit; cursor: pointer; }
-    .box { background: #eef5fc; border-radius: 8px; padding: 0.75rem 1rem; margin: 1rem 0; }
-    .message { background: #fdecea; border-radius: 8px; padding: 0.75rem 1rem; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{% translate "All notes" %}{% endblock %} · Smart Notes AI</title>
+<link rel="icon" href="{% static 'notes/mark.svg' %}">
+<script src="{% static 'notes/theme.js' %}"></script>
+<link rel="stylesheet" href="{% static 'notes/ui.css' %}">
+<script defer src="{% static 'notes/ui.js' %}"></script>
+<link rel="stylesheet" href="{% static 'notes/app.css' %}">
+<link rel="stylesheet" href="{% static 'notes/polish.css' %}">
+<script defer src="{% static 'notes/app.js' %}"></script>
 </head>
 <body>
-  <p>
-    <a href="{% url 'note_list' %}">All notes</a> |
-    <a href="{% url 'note_create' %}">New note</a> |
-    <a href="{% url 'collection' %}">Ask My Notes</a> |
-    <a href="{% url 'usage' %}">AI Usage</a> |
-    <a href="{% url 'about' %}">About</a>
-  </p>
-
-  {% for message in messages %}
-    <p class="message">{{ message }}</p>
-  {% endfor %}
-
-  {% block content %}{% endblock %}
-</body>
-</html>
+{% include "notes/icons.html" %}
+<a class="skip" href="#main">{% translate "Skip to content" %}</a>
+<aside id="sidebar">
+<a class="brand" aria-label="Smart Notes AI" href="/"><img src="{% static 'notes/mark.svg' %}" width="36" alt=""><b dir="ltr">Smart Notes <em>AI</em></b></a>
+<a class="new" href="{% url 'note_create' %}" title="{% translate "New note" %}"><i data-lucide="plus"></i><span>{% translate "New note" %}</span></a>
+<nav>
+{% with page=request.resolver_match.url_name %}
+<a href="/" {% if page == 'note_list' %}aria-current="page"{% endif %} title="{% translate "All notes" %}"><i data-lucide="notebook-text"></i><span>{% translate "All notes" %}</span></a>
+<a href="{% url 'collection' %}" {% if page == 'collection' %}aria-current="page"{% endif %} title="{% translate "Ask My Notes" %}"><i data-lucide="messages-square"></i><span>{% translate "Ask My Notes" %}</span></a>
+<a href="{% url 'usage' %}" {% if page == 'usage' %}aria-current="page"{% endif %} title="{% translate "AI Usage" %}"><i data-lucide="chart-no-axes-combined"></i><span>{% translate "AI Usage" %}</span></a>
+{% endwith %}
+</nav>
+<footer><a href="/about/">{% translate "About" %}</a></footer>
+</aside>
+<div id="workspace">
+<header>
+<button id="menu" aria-controls="sidebar" aria-expanded="true" aria-label="{% translate "Toggle menu" %}"><i data-lucide="panel-left"></i></button>
+<form id="search" action="/" role="search">
+<button aria-label="{% translate "Search" %}"><svg><use href="#searchIcon"/></svg></button>
+<input dir="auto" aria-label="{% translate "Search" %}" name="q" type="search" placeholder="{% translate "Search notes…" %}" value="{{ query }}">
+{% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}<kbd>/</kbd>
+</form>
+<button id="engine" aria-expanded="false" aria-controls="providers" aria-label="{% translate 'Provider' %}">
+<i data-lucide="cpu"></i><bdi>{{ provider_mode|title }}</bdi><i data-lucide="chevron-down"></i></button>
+<form id="providers" class="hidden z-20 w-56 rounded-xl shadow-xl p-2" method="post" action="{% url 'preferences' %}">
+{% csrf_token %}<input name="next" type="hidden" value="{% if note and note.pk %}{% url 'note_detail' note.pk %}{% else %}{{ request.get_full_path }}{% endif %}">
+<button name="mode" value="auto">Auto · Gemini → Ollama</button>
+<button name="mode" value="gemini">{{ rtl|yesno:"Gemini فقط,Gemini only" }}</button>
+<button name="mode" value="ollama">{{ rtl|yesno:"Ollama فقط,Ollama only" }}</button>
+</form>
+<form action="{% url 'set_language' %}" method="post">{% csrf_token %}
+<input type="hidden" name="next" value="{% if request.method == 'POST' and note %}{% url 'note_detail' note.pk %}{% else %}{{ request.get_full_path }}{% endif %}">
+<button name="language" value="{{ rtl|yesno:'en,ar' }}" lang="{{ rtl|yesno:'en,ar' }}">{{ rtl|yesno:'English,العربية' }}</button>
+</form>
+<button id="settings" aria-label="{% translate "Settings" %}"><i data-lucide="settings-2"></i></button>
+</header>
+<main id="main">{% block content %}{% endblock %}</main>
+</div>
+<dialog><form method="dialog" class="row"><h2>{% translate "Settings" %}</h2><button aria-label="{% translate "Close" %}">×</button></form>
+<label>{% translate "Appearance" %}<select id="theme"><option value="system">{% translate "System" %}</option><option value="light">{% translate "Light" %}</option><option value="dark">{% translate "Dark" %}</option></select></label>
+<p><kbd>Alt + N</kbd> {% translate "New note" %}</p><p><kbd>/</kbd> {% translate "Search" %}</p></dialog>
+<div id="toast" role="status" data-copied="{% translate "Copied" %}" data-failed="{% translate "Action failed. Please try again." %}">{% for message in messages %}{{ message }}{% endfor %}</div>
+</body></html>

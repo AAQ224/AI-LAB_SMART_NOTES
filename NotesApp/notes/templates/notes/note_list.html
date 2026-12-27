@@ -1,43 +1,39 @@
-{% extends "notes/base.html" %}
-
+{% extends "notes/base.html" %}{% load i18n %}
 {% block content %}
-<h1>Smart Notes</h1>
-
-<form method="get" action="{% url 'note_list' %}">
-  <input
-    type="text" dir="auto"
-    name="q"
-    value="{{ query }}"
-    placeholder="Search notes..."
-    aria-label="Search notes"
-  >
-
-  <select name="tag" aria-label="Filter by tag">
-    <option value="">All tags</option>
-    {% for item in tags %}
-      <option dir="auto" {% if tag == item.name %}selected{% endif %}>{{ item.name }}</option>
-    {% endfor %}
-  </select>
-  <button type="submit">Search</button>
-
-  {% if query or tag %}
-    <a href="{% url 'note_list' %}">Clear</a>
-  {% endif %}
-</form>
-
-{% if query %}
-  <p>Search results for "{{ query }}"</p>
-{% endif %}
-
-<ul>
-  {% for note in notes %}
-    <li dir="auto">
-      <a href="{% url 'note_detail' note.pk %}">
-        {{ note.title }}
-      </a>
-    </li>
-  {% empty %}
-    <li>No notes found.</li>
-  {% endfor %}
-</ul>
-{% endblock %}
+<div class="row"><h1>{% translate "All notes" %}</h1><a class="primary mobile" href="{% url 'note_create' %}">+ {% translate "New note" %}</a></div>
+<a class="welcome flex items-center justify-between gap-4 rounded-2xl px-6 py-5" href="{% url 'collection' %}">
+<span class="orb"><i data-lucide="sparkles"></i></span>
+<span class="welcome-copy"><b>{% translate "Ask My Notes" %}</b>
+<span class="text-sm font-medium">{{ rtl|yesno:"ابحث في ملاحظاتك مع المصادر,Search your notes with sources" }}</span></span>
+<svg aria-hidden="true" class="waves" viewBox="0 0 440 108" preserveAspectRatio="none">
+{% for layer in "0123456789" %}<path transform="rotate({{ forloop.counter0 }} 215 55)" d="M-10 108 C95 106 115 0 233 49 S370 91 450 -8"/>{% endfor %}
+</svg><span class="launch"><i data-lucide="arrow-up-right"></i></span></a>
+<div class="stats bento">
+<div><svg><use href="#file"/></svg><span><strong data-count="{{ total|stringformat:'d' }}">{{ total }}</strong>{% translate "Notes" %}</span></div>
+<div><i data-lucide="tags"></i><span><strong data-count="{{ tags|length|stringformat:'d' }}">{{ tags|length }}</strong>{% translate "Tags" %}</span></div>
+<a href="{% url 'usage' %}"><svg><use href="#star"/></svg><span><strong data-count="{{ attempts|stringformat:'d' }}">{{ attempts }}</strong>{% translate "AI attempts" %}</span></a>
+</div>
+<div class="row toolbar">
+<form class="flex"><input type="hidden" name="q" value="{{ query }}">
+<select dir="auto" name="tag" aria-label="{% translate "Tags" %}"><option value="">{% translate "All tags" %}</option>
+{% for item in tags %}<option {% if tag == item.name %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select>
+<button>{% translate "Filter" %}</button>
+{% if query or tag %}<a href="/">{% translate "Clear" %}</a>{% endif %}</form>
+<div class="flex layouts"><button data-layout="grid" aria-label="{% translate "Grid" %}"><svg><use href="#grid"/></svg></button><button data-layout="list" aria-label="{% translate "List" %}"><svg><use href="#list"/></svg></button></div>
+</div>
+<section class="notes">
+{% for note in notes %}
+<article class="panel note" data-tone="{{ note.pk|stringformat:'d'|last }}">
+<div class="note-meta"><svg class="badge" aria-hidden="true"><use href="#file"/></svg><time datetime="{{ note.created_at|date:'c' }}">{{ note.created_at|date:"j M Y" }}</time>
+<div class="quick"><a href="{% url 'note_edit' note.pk %}" aria-label="{% translate 'Edit' %} · {{ note.title }}" title="{% translate 'Edit' %}"><svg><use href="#pencil"/></svg></a>
+<a href="{% url 'note_detail' note.pk %}" aria-label="{{ rtl|yesno:'فتح,Open' }} · {{ note.title }}" title="{{ rtl|yesno:'فتح,Open' }}"><svg><use href="#open-note"/></svg></a></div></div>
+<div><h2 dir="auto"><a href="{% url 'note_detail' note.pk %}">{{ note.title }}</a></h2>
+<p dir="auto">{{ note.body|truncatechars:180 }}</p></div>
+{% include "notes/tags.html" %}
+</article>
+{% empty %}
+<div class="panel empty"><svg class="badge"><use href="#searchIcon"/></svg>
+<h2>{% translate "No notes found." %}</h2>
+{% if query or tag %}<a href="/">{% translate "Clear filters" %}</a>{% else %}<a class="primary" href="{% url 'note_create' %}">{% translate "New note" %}</a>{% endif %}</div>
+{% endfor %}
+</section>{% endblock %}

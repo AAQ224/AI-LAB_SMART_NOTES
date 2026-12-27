@@ -1,0 +1,1 @@
+<div class="flex chips">{% for item in note.tags.all %}<a href="{% url 'note_list' %}?tag={{ item.name|urlencode:'' }}{% if query %}&amp;q={{ query|urlencode:'' }}{% endif %}"># <bdi>{{ item.name }}</bdi></a>{% endfor %}</div>

@@ -1,11 +1,20 @@
+from contextlib import contextmanager
+from time import perf_counter
+from secrets import token_hex
+
+from django.http import HttpResponseBadRequest
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.contrib import messages
 from django.db import transaction
-from django.db.models import Avg, Count, Q
+from django.db.models import Avg, Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_GET, require_POST
 
 from .forms import NoteForm, QuestionForm
 from .models import AIUsage, Note, Tag
-from .services.ai_service import ask_notes, generate_flashcards, generate_tags
+from .services.ai_service import ask_notes, generate_flashcards, generate_tags, routing
 from .services.ai_service import SummaryError, answer_note, summarize_note_with_provider
 
 
@@ -30,7 +39,9 @@ def note_list(request):
         request,
         "notes/note_list.html",
         {
-            "notes": notes,
+            "notes": notes.prefetch_related("tags"),
+            "total": Note.objects.count(),
+            "attempts": AIUsage.objects.count(),
             "query": query,
             "tag": tag,
             "tags": Tag.objects.filter(note__isnull=False).distinct().order_by("name"),
@@ -38,19 +49,101 @@ def note_list(request):
     )
 
 
+@require_POST
+def preferences(request):
+    mode = request.POST.get("mode")
+    if mode not in ("auto", "gemini", "ollama"):
+        return HttpResponseBadRequest()
+    request.session["mode"] = mode
+    target = request.POST.get("next", "/")
+    return redirect(target if url_has_allowed_host_and_scheme(target, {request.get_host()}) else "/")
+
+
+@contextmanager
+def operation(request, context):
+    session = request.session
+    note = context.get("note")
+    scope = [session.setdefault("ai_scope", token_hex(16)), note.pk if note else None,
+             note.title if note else None]
+    state = dict(mode=session.get("mode"), session=session, scope=scope, attempts=[])
+    token = routing.set(state)
+    start = perf_counter()
+    try:
+        yield
+    finally:
+        routing.reset(token)
+        context["elapsed"] = round((perf_counter() - start) * 1000)
+        for key in ("cached", "fallback", "paused", "attempts"):
+            context[key] = state.get(key)
+
+
+def conversation(request, note=None):
+    key = str(note.pk) if note else "collection"
+    chats = request.session.get("chats", {})
+    history = chats.get(key, [])
+    context = {"history": history, "form": QuestionForm()}
+    template = "notes/collection.html"
+    if note:
+        context["note"] = note
+        template = "notes/note_detail.html"
+    if request.method == "POST":
+        if "clear" in request.POST:
+            chats.pop(key, None)
+            request.session["chats"] = chats
+            return redirect("note_detail", pk=note.pk) if note else redirect("collection")
+        form = context["form"] = QuestionForm(request.POST)
+        if form.is_valid():
+            question = form.cleaned_data["question"]
+            previous = [{"question": item["question"], "answer": (item["answer"] or "")[:240]}
+                        for item in history[-3:]]
+            try:
+                with operation(request, context):
+                    if note:
+                        created = timezone.localtime(note.created_at)
+                        metadata = {
+                            "title": note.title,
+                            "created_at": created.isoformat(timespec="seconds"),
+                            "creation_date": created.date().isoformat(),
+                            "tags": list(note.tags.order_by("name").values_list("name", flat=True)),
+                        }
+                        result, context["provider"] = answer_note(
+                            note.body, question, previous, metadata=metadata
+                        )
+                        context["answer"], context["evidence"] = result
+                        context["missing"] = not context["answer"]
+                    else:
+                        result, context["provider"] = ask_notes(question, previous)
+                        context["answer"], sources = result
+                        context["sources"] = [{"id": row["id"], "title": row["title"]} for row in sources]
+                turn = {k: v for k, v in context.items() if k not in ("form", "history", "note")}
+                turn["question"] = question
+                chats.pop(key, None)
+                chats[key] = context["history"] = (history + [turn])[-12:]
+                request.session["chats"] = dict(list(chats.items())[-6:])
+            except SummaryError:
+                context["error"] = (
+                    _("Could not answer. We could not verify the answer against this note. Please try again.")
+                    if note else _("Search failed. Check provider availability and tool support.")
+                )
+    return render(request, template, context)
+
+
+@require_GET
 def note_detail(request, pk):
     note = get_object_or_404(Note, pk=pk)
-    return render(request, "notes/note_detail.html", {"note": note, "form": QuestionForm()})
+    return conversation(request, note)
 
 
 @require_POST
 def note_summarize(request, pk):
     note = get_object_or_404(Note, pk=pk)
-    context = {"note": note, "form": QuestionForm()}
+    context = {"note": note, "form": QuestionForm(),
+               "history": request.session.get("chats", {}).get(str(note.pk), [])}
     try:
-        context["summary"], context["summary_provider"] = summarize_note_with_provider(note.body)
+        with operation(request, context):
+            context["summary"], context["summary_provider"] = summarize_note_with_provider(note.body)
     except SummaryError as exc:
-        context["summary_error"] = exc.public_message
+        context["error"] = _("Could not summarize this note.") + " " + _(exc.messages[exc.code])
     return render(request, "notes/note_detail.html", context)
 
 
@@ -59,6 +152,7 @@ def note_create(request):
         form = NoteForm(request.POST)
         if form.is_valid():
             note = form.save()
+            messages.success(request, _("Note saved."))
             return redirect("note_detail", pk=note.pk)
     else:
         form = NoteForm()
@@ -71,6 +165,7 @@ def note_edit(request, pk):
         form = NoteForm(request.POST, instance=note)
         if form.is_valid():
             form.save()
+            messages.success(request, _("Note saved."))
             return redirect("note_detail", pk=note.pk)
     else:
         form = NoteForm(instance=note)
@@ -80,54 +175,60 @@ def note_edit(request, pk):
 @require_POST
 def note_ask(request, pk):
     note = get_object_or_404(Note, pk=pk)
-    form = QuestionForm(request.POST)
-    context = {"note": note, "form": form}
-    if form.is_valid():
-        try:
-            context["answer"], context["provider"] = answer_note(note.body, form.cleaned_data["question"])
-        except SummaryError:
-            context["error"] = "Could not answer. We could not verify the answer against this note. Please try again."
-    return render(request, "notes/note_detail.html", context)
+    return conversation(request, note)
 
 
 @require_POST
 def note_tags(request, pk):
     note = get_object_or_404(Note, pk=pk)
-    context = {"note": note, "form": QuestionForm()}
+    context = {"note": note, "form": QuestionForm(),
+               "history": request.session.get("chats", {}).get(str(note.pk), [])}
     try:
-        names, context["tag_provider"] = generate_tags(note.body)
+        with operation(request, context):
+            names, context["tag_provider"] = generate_tags(note.body)
         with transaction.atomic():
             note.tags.set([Tag.objects.get_or_create(name=name)[0] for name in names])
     except SummaryError:
-        context["error"] = "Could not generate tags. Existing tags are unchanged."
+        context["error"] = _("Could not generate tags. Existing tags are unchanged.")
     return render(request, "notes/note_detail.html", context)
 
 
 def collection(request):
-    form = QuestionForm(request.POST if request.method == "POST" else None)
-    context = {"form": form}
-    if form.is_valid():
-        try:
-            result, context["provider"] = ask_notes(form.cleaned_data["question"])
-            context["answer"], context["sources"] = result
-        except SummaryError:
-            context["error"] = "Search failed. Check provider availability and tool support."
-    return render(request, "notes/collection.html", context)
+    return conversation(request)
 
 
 def usage(request):
     rows = AIUsage.objects.order_by("-pk")
-    stats = rows.aggregate(total=Count("pk"), successful=Count("pk", filter=Q(success=True)),
+    filters = {}
+    for field in ("provider", "operation"):
+        filters[field + "s"] = AIUsage.objects.order_by(field).values_list(field, flat=True).distinct()
+        if value := request.GET.get(field):
+            rows = rows.filter(**{field: value})
+    if request.GET.get("status") in ("ok", "failed"):
+        rows = rows.filter(success=request.GET["status"] == "ok")
+    stats = rows.aggregate(inputs=Sum("input_tokens"), outputs=Sum("output_tokens"),
+                           total=Count("pk"), successful=Count("pk", filter=Q(success=True)),
                            average=Avg("duration_ms"))
-    return render(request, "notes/usage.html", {"rows": rows[:100], **stats})
+    total = stats["total"]
+    stats["failed"] = total - stats["successful"]
+    stats["rate"] = 100 * stats["successful"] / total if total else None
+    comparison = rows.order_by("provider").values("provider").annotate(
+        attempts=Count("pk"), wins=Count("pk", filter=Q(success=True)), latency=Avg("duration_ms")
+    )
+    return render(request, "notes/usage.html", {
+        "chart": list(reversed(list(rows.values("provider", "operation", "duration_ms", "success")[:40]))),
+        "rows": rows[:100], "comparison": comparison, **filters, **stats,
+    })
 
 
 @require_POST
 def flashcards(request, pk):
     note = get_object_or_404(Note, pk=pk)
-    context = {"note": note, "form": QuestionForm()}
+    context = {"note": note, "form": QuestionForm(),
+               "history": request.session.get("chats", {}).get(str(note.pk), [])}
     try:
-        context["cards"], context["card_provider"] = generate_flashcards(note.body)
+        with operation(request, context):
+            context["cards"], context["card_provider"] = generate_flashcards(note.body)
     except SummaryError:
-        context["error"] = "Could not generate five flashcards. Please try again."
+        context["error"] = _("Could not generate five flashcards. Please try again.")
     return render(request, "notes/note_detail.html", context)

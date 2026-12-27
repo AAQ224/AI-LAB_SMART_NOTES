@@ -1,25 +1,49 @@
-{% extends "notes/base.html" %}
-{% block title %}AI Usage{% endblock %}
+{% extends "notes/base.html" %}{% load i18n %}
+{% block title %}{% translate "AI Usage" %}{% endblock %}
 {% block content %}
-<h1>AI Usage</h1>
-<p class="box">{{ successful }} successful out of {{ total }} attempts.
-  Average duration (ms) {{ average|floatformat:1|default:"Unavailable" }}</p>
-<div style="max-width:100%; overflow-x:auto" tabindex="0" role="region" aria-label="AI usage history">
-<table cellpadding="6" style="white-space:nowrap; overflow-wrap:normal">
-  <caption>Latest 100 attempts &mdash; token counts and estimated USD</caption>
-  <tr><th>Time</th><th>Operation</th><th>Provider</th><th>Model</th><th>Input</th>
-      <th>Output</th><th>ms</th><th>Status</th><th>USD</th></tr>
-  {% for row in rows %}
-    <tr>
-      <td>{{ row.created_at|date:"Y-m-d H:i" }}</td>
-      <td>{{ row.operation }}</td><td>{{ row.provider }}</td>
-      <td>{{ row.model|default:"Unavailable" }}</td>
-      <td>{{ row.input_tokens|default_if_none:"Unavailable" }}</td>
-      <td>{{ row.output_tokens|default_if_none:"Unavailable" }}</td>
-      <td>{{ row.duration_ms }}</td><td>{{ row.success|yesno:"Success,Failed" }}</td>
-      <td>{{ row.cost_usd|default_if_none:"Unavailable" }}</td>
-    </tr>
-  {% endfor %}
-</table>
+{% translate "Unavailable" as na %}
+<h1>{% translate "AI Usage" %}</h1>
+<form class="flex filters">
+<select name="provider" aria-label="{% translate "Provider" %}"><option value="">{% translate "All providers" %}</option>
+{% for name in providers %}<option {% if request.GET.provider == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+<select name="operation" aria-label="{% translate "Operation" %}"><option value="">{% translate "All operations" %}</option>
+{% for name in operations %}<option value="{{ name }}" {% if request.GET.operation == name %}selected{% endif %}>{% translate name %}</option>{% endfor %}</select>
+<select name="status" aria-label="{% translate "Status" %}"><option value="">{% translate "All statuses" %}</option>
+<option value="ok" {% if request.GET.status == 'ok' %}selected{% endif %}>{% translate "Success" %}</option>
+<option value="failed" {% if request.GET.status == 'failed' %}selected{% endif %}>{% translate "Failed" %}</option></select>
+<button class="primary">{% translate "Filter" %}</button><a href="{% url 'usage' %}">{% translate "Clear" %}</a>
+</form>
+<div class="stats metrics">
+<div>{% translate "Requests (attempts)" %}<strong>{{ total }}</strong></div>
+<div>{% translate "Successful" %}<strong>{{ successful }}</strong></div>
+<div>{% translate "Failed" %}<strong>{{ failed }}</strong></div>
+<div>{% translate "Success rate" %}<strong>{% if total %}{{ rate|floatformat:1 }}%{% else %}{{ na }}{% endif %}</strong></div>
+<div>{% translate "Mean time (ms)" %}<strong>{{ average|floatformat:1|default:na }}</strong></div>
+<div>{% translate "Input tokens" %}<strong>{{ inputs|default_if_none:na }}</strong></div>
+<div>{% translate "Output tokens" %}<strong>{{ outputs|default_if_none:na }}</strong></div>
 </div>
+{% if chart %}
+<section class="panel">
+<div class="row"><h2>{{ rtl|yesno:"زمن آخر المحاولات,Recent response times" }} (ms)</h2>
+<button class="hs-collapse-toggle open" aria-expanded="true" data-hs-collapse="#plot" aria-controls="plot" aria-label="{{ rtl|yesno:'عرض الرسم أو إخفاؤه,Toggle chart' }}"><i data-lucide="chart-no-axes-combined"></i></button></div>
+<div id="plot" class="hs-collapse open overflow-hidden transition-[height] duration-300"><div class="relative h-56 mt-4"><canvas id="latency"></canvas></div></div>
+{{ chart|json_script:"attempts" }}</section>
+{% endif %}
+<section class="panel">
+<h2>{% translate "Success by provider" %}</h2>
+{% for group in comparison %}
+<div class="row"><b>{{ group.provider }}</b><span>{{ group.wins }} / {{ group.attempts }} · {{ group.latency|floatformat:1 }} {% translate "ms" %}</span></div>
+<progress aria-label="{{ group.provider }}" value="{{ group.wins }}" max="{{ group.attempts }}"></progress>
+{% empty %}{% translate "No matching attempts." %}{% endfor %}
+<small>{% translate "Token totals include reported counts only. Fallbacks count as separate attempts." %}</small>
+</section>
+<section class="panel">
+<h2>{% translate "Latest attempts" %}</h2>
+<div class="scroll" tabindex="0"><table>
+<thead><tr><th>{% translate "Date" %}</th><th>{% translate "Operation" %}</th><th>{% translate "Provider" %}</th><th>{% translate "Model" %}</th><th>{% translate "Input tokens" %}</th><th>{% translate "Output tokens" %}</th><th>{% translate "ms" %}</th><th>{% translate "Status" %}</th><th>{% translate "Estimate (USD)" %}</th></tr></thead>
+<tbody>{% for row in rows %}<tr>
+<td dir="ltr">{{ row.created_at|date:"Y-m-d H:i" }}</td><td>{% translate row.operation %}</td><td>{{ row.provider }}</td><td dir="auto">{{ row.model|default:na }}</td>
+<td>{{ row.input_tokens|default_if_none:na }}</td><td>{{ row.output_tokens|default_if_none:na }}</td><td>{{ row.duration_ms }}</td>
+<td>{% if row.success %}{% translate "Success" %}{% else %}<span class="error">{% translate "Failed" %} {{ row.error_code|default:"" }}</span>{% endif %}</td><td>{{ row.cost_usd|default_if_none:na }}</td>
+</tr>{% endfor %}</tbody></table></div></section>
 {% endblock %}

@@ -26,5 +26,6 @@ class AIUsage(models.Model):
     input_tokens = models.PositiveBigIntegerField(null=True)
     output_tokens = models.PositiveBigIntegerField(null=True)
     duration_ms = models.PositiveBigIntegerField()
+    error_code = models.CharField(max_length=24, blank=True, null=True)
     success = models.BooleanField()
     cost_usd = models.DecimalField(max_digits=24, decimal_places=12, null=True)

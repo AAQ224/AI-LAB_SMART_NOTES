@@ -1,13 +1,11 @@
-{% extends "notes/base.html" %}
-
-{% block title %}{% if editing %}Edit note{% else %}New note{% endif %}{% endblock %}
-
+{% extends "notes/base.html" %}{% load i18n %}
+{% block title %}{% if editing %}{% translate "Edit note" %}{% else %}{% translate "New note" %}{% endif %}{% endblock %}
 {% block content %}
-<h1>{% if editing %}Edit note{% else %}New note{% endif %}</h1>
-
-<form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">{% if editing %}Update{% else %}Save{% endif %}</button>
-</form>
-{% endblock %}
+<form method="post" class="panel narrow editor">{% csrf_token %}
+<h1>{% if editing %}{% translate "Edit note" %}{% else %}{% translate "New note" %}{% endif %}</h1>
+{{ form.non_field_errors }}
+<label for="id_title">{% translate "Title" %}</label>{{ form.title.errors }}{{ form.title }}
+<label for="id_body">{% translate "Content" %}</label>{{ form.body.errors }}{{ form.body }}
+<div class="row"><a href="{% if editing %}{% url 'note_detail' form.instance.pk %}{% else %}/{% endif %}">{% translate "Cancel" %}</a>
+<button class="primary">{% if editing %}{% translate "Update" %}{% else %}{% translate "Save" %}{% endif %}</button></div>
+</form>{% endblock %}
