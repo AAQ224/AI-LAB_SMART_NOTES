@@ -1,208 +1,269 @@
 # Smart Notes AI
 
-A bilingual Django notebook with evidence-backed answers, collection search,
-five-card study sessions and a provider dashboard. Follow the setup and run
-commands below. Run python manage.py migrate to add the nullable AI Usage error code (0004).
+**An AI-powered personal knowledge assistant built with Django.**
 
-## Using the workspace
+Smart Notes AI turns ordinary notes into an interactive learning and knowledge-management workspace. It combines cloud-based AI with local inference, allowing users to summarize notes, ask context-aware questions, generate tags, and create study flashcards.
 
-- Switch between grid and list, search with /, or press Alt + N to write.
-  Choose a tag to narrow a search. The sidebar collapses on small screens.
-- Choose Arabic or English in the header. Django stores the language in a
-  cookie. The settings dialog offers light, dark and system themes. Layout
-  and theme preferences stay in localStorage.
-- AI forms use Fetch with Django CSRF tokens and retain a normal POST fallback.
-  Conversations survive reloads in the current Django session. Copy works on localhost or HTTPS with clipboard permission.
-  Flip cards, move between them or shuffle for another review.
-- Filter AI Usage by provider, operation and outcome. Success bars, mean
-  latency and totals include all matching attempts. Only the newest 100
-  appear in the table. Token sums include known counts only. One action
-  can trigger several attempts, including tool calls and fallback.
-- Run locally with DEBUG enabled for development only. Never expose the
-  shared notebook or Django debug pages publicly.
+Developed as part of the **AI Introduction — AI for Django Beginners** course at Tuwaiq Academy, then extended into a bilingual, responsive application with provider routing, session-based conversations, usage analytics, and automated tests.
 
-## Interface implementation
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![Django](https://img.shields.io/badge/Django-Web%20Framework-092E20?logo=django&logoColor=white)
+![Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=googlegemini&logoColor=white)
+![Ollama](https://img.shields.io/badge/Ollama-Qwen3%204B-111111?logo=ollama&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-UI-06B6D4?logo=tailwindcss&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-88%20passed-brightgreen)
 
-Django templates and includes live in NotesApp/notes/templates/notes.
-The design tokens in static/notes/app.css define surfaces, indigo actions,
-mint navigation, spacing, rounded panels and reduced motion. The compiled assets, IBM Plex Sans Arabic and license notices ship
-under notes/static/notes. No CDN, npm or internet connection is needed to
-render the UI. For local inference install the Ollama model beforehand.
-Gemini requires network access.
+## Features
 
-- Tailwind CSS 4 and [Flowbite](https://flowbite.com/docs/components/chat-bubble/)
-  (MIT) provide utilities, the provider dropdown and the chat layout reference.
-- [Preline UI](https://github.com/htmlstreamofficial/preline) powers chart
-  collapse under MIT and the Preline UI Fair Use License. The Django layout
-  and application behavior are specific to Smart Notes.
-- Chart.js (MIT) renders the last 40 filtered durations. Hover for values.
-  Lucide (ISC and bundled MIT notices) supplies icons. IBM Plex Sans Arabic
-  (OFL 1.1) ships locally in three weights via Fontsource.
-- [21st.dev Chat Input](https://preview.21st.dev/%40Alwurts/components/chat-input)
-  (MIT) informed the expanding composer interaction. No React code is shipped.
-
-From NotesApp, use Node 22 with npm ci and npm run build after editing
-ui.js, ui.css or utility classes. The build regenerates ui.js, ui.css,
-fonts and licenses.txt in the static folder. app.js and app.css are
-application sources. Run python manage.py test notes.browser_checks with
-Node and Edge on Windows, or Playwright Chromium on other platforms.
-It uses a separate database, mocks Ollama, blocks external requests and
-saves smart-*.png screenshots in the system temp directory.
-
-## Sessions and routing
-
-Use the header dropdown for Auto (Gemini first), Gemini only or Ollama
-only. An explicit selection overrides AI_PROVIDER in that session. The
-server alone configures endpoints. A successful empty result ends the
-operation. The attempt trail shows actual calls and validation outcomes.
-Usage distinguishes timeout, limit, auth, server, invalid, connection and
-configuration errors. Historical rows have no error code.
-
-The Gemini SDK uses milliseconds and one total attempt. Clients are
-reused on the same worker thread. Auto skips Gemini for 60 seconds after
-four consecutive failures of the same category in one session. Invalid
-model output is handled per operation and does not trip this availability
-breaker. Configure GEMINI_BREAKER_THRESHOLD and GEMINI_BREAKER_SECONDS
-(1–600). Explicit Gemini selection bypasses the pause. Valid primary
-summaries, tags and flashcards use a 15-minute Django memory cache scoped
-to session, note ID, title, body, operation, provider mode and configuration.
-Changing the note changes its key. Cache hits create no billable attempt.
-Fallback responses are not cached so Auto can recover.
-
-Each note and /ask/ has independent history. Enter submits, Shift+Enter
-adds a line, Retry resubmits a question, and New chat clears that thread.
-Stop waiting aborts browser fetch only. Server work, session writes and
-billing may continue. The session holds up to six chats of twelve turns
-each. The latest three turns (500 question and 240 answer characters each)
-are untrusted context. For single-note questions over 12,000 note characters,
-four relevant overlapping windows are selected. Evidence must occur both
-in the supplied text and the original. Selection can miss facts.
-
-Django database sessions use browser cookies and a sliding idle limit.
-Set SESSION_IDLE_SECONDS in the server process before startup (default 1800).
-Browser session restore may restore cookies. Schedule python manage.py
-clearsessions to remove expired server rows. No chat table or browser
-storage is used for transcripts. Session isolation does not restrict access
-to the shared notes themselves.
-
-Arabic translations and their compiled catalog ship in notes/locale.
-After editing django.po, run python manage.py compilemessages -l ar inside
-NotesApp with GNU gettext installed. Keep dynamic operation names and
-provider error translations when updating the catalog.
-
-## Course folders
-
-
-| Folder | Used in |
+| Feature | Description |
 | --- | --- |
-| `lesson_02/` | Lesson 2: the next-word program |
-| `lesson_06/notes_bugs/` | Lesson 6: a notes app with three bugs |
-| `lesson_07/unsafe_view.py` | Lesson 7: unsafe code to review |
-| `NotesApp/` | Lessons 4, 5 and 7 to 19: the Django app you build on |
-| `solutions/notes_app_finished/` | The finished app, to compare with yours |
+| Smart Notes | Create, edit, browse, search, and filter notes by generated tags. |
+| AI Summarization | Generate a concise three-point summary in the language of the note. |
+| Ask a Note | Ask follow-up questions in a dedicated conversation using note content and metadata as evidence. |
+| Ask My Notes | Ask questions across multiple notes using a read-only search tool and linked sources. |
+| AI Tags | Generate and validate 3–5 unique tags, then save and filter notes by those tags. |
+| Flashcards | Generate five interactive question-and-answer cards for active recall. |
+| Provider Selection | Choose Auto, Gemini only, or Ollama only. |
+| Automatic Fallback | Switch from Gemini to local Ollama when eligible cloud requests fail. |
+| AI Usage | Review model names, request status, response duration, token counts, and estimated costs when configured. |
+| Responsive Interface | Grid/list views, modern cards, collapsible navigation, split-pane conversations, and focus mode. |
+| Localization | Arabic and English interfaces with RTL/LTR layout support. |
+| Personalization | Light, dark, and system themes; locally bundled frontend assets. |
 
-You need Python 3.10 or newer.
+## AI Architecture
 
-## Set up (once)
+```mermaid
+flowchart TD
+    A["User / Django templates"] --> B["Django views and validation"]
+    B --> C["AI service"]
+    C --> D{"Eligible cached result?"}
+    D -->|Yes| H["Return validated result"]
+    D -->|No| E{"Provider mode"}
+    E -->|Auto| F["Gemini"]
+    E -->|Gemini only| F
+    E -->|Ollama only| G["Ollama / Qwen3 4B"]
+    F -->|Eligible failure in Auto| G
+    F --> I["Output validation"]
+    G --> I
+    I -->|Valid| H
+    I -->|Invalid or unavailable| J["Safe error message / eligible fallback"]
+    C --> K["AI usage records"]
+    B --> L["Django ORM / SQLite"]
+```
 
-Open a terminal in this folder.
+### Reliability and performance
 
-Windows:
+- Gemini is the default cloud provider; Qwen3 4B runs locally through Ollama.
+- Auto mode uses a fallback strategy and a configurable circuit breaker to reduce repeated waiting when Gemini is unavailable.
+- Request timeouts are configurable; provider attempts are bounded.
+- Eligible generated summaries, tags, and flashcards are cached for up to 15 minutes, with invalidation when note content changes.
+- Structured outputs are validated before being displayed or saved.
+- Note questions require supporting evidence from note content or metadata. Evidence checks reduce hallucinations but cannot guarantee semantic correctness.
+- Real tool calling is used to search notes. Tool inputs, result limits, and returned sources are checked.
+- Only final AI outputs are displayed; internal thinking is not used as the answer.
 
-    python -m venv venv
-    venv\Scripts\activate
-    pip install -r requirements.txt
+### Conversation sessions
 
-macOS or Linux:
+Each note has its own temporary conversation, separate from the global Ask My Notes conversation. Refreshing the page retains the conversation within the session, and **New Chat** clears the selected conversation.
 
-    python3 -m venv venv
-    source venv/bin/activate
-    pip install -r requirements.txt
+The application limits stored conversations, message history, and context sent to the model. Sessions have an inactivity timeout (30 minutes by default) and are configured to expire when the browser session ends, subject to browser session-restoration behavior.
 
-## Run the notes app
+## Technology Stack
 
-    cd NotesApp
-    python manage.py migrate
-    # Optional on a fresh database only. Existing IDs may be overwritten.
-    python manage.py loaddata sample_notes
-    python manage.py runserver
+| Layer | Technologies |
+| --- | --- |
+| Backend | Python, Django, Django ORM |
+| Database | SQLite |
+| AI | Google Gen AI SDK, Gemini, Ollama, Qwen3 4B |
+| Integration | REST/HTTP requests, JSON Schema, Function Calling |
+| Frontend | Django Templates, HTML, Tailwind CSS, Flowbite, Vanilla JavaScript |
+| UI components | Preline UI, Lucide, IBM Plex Sans Arabic |
+| Analytics | Chart.js |
+| Localization | Django internationalization (i18n) |
+| Testing | Django TestCase, unittest.mock, Playwright |
+| Configuration | python-dotenv, environment variables |
+| Version control | Git and GitHub |
 
-Open http://127.0.0.1:8000 in your browser. You should see three notes.
+Visual treatments are inspired by selected components from Magic UI, 21st.dev, Uiverse, and Aceternity UI. The effects are adapted to the existing Django frontend without a React runtime.
 
-## Smart Notes (lessons 15-19)
+## Getting Started
 
-Use the activated environment above and run these commands from NotesApp.
-Load sample_notes only on a fresh database, since fixture IDs can overwrite notes.
+### Prerequisites
 
-    python manage.py migrate
-    python manage.py runserver
+- Python 3.13 (the development environment used for this project)
+- Git
+- A Gemini API key for cloud inference, if using Gemini
+- Ollama for local inference, if using the local provider or automatic fallback
+- Node.js and npm only when rebuilding the frontend assets
 
-Configure environment variables or a local NotesApp/.env kept outside Git.
-Process variables override .env. Supply GEMINI_API_KEY privately and set
-GEMINI_MODEL to an accessible model supporting JSON schemas and function calls.
-Never commit credentials. Example PowerShell session from NotesApp after setting the key
-and applying migrations (replace the Gemini ID if needed).
+### 1. Clone and install
 
-    ollama pull qwen3:4b
-    $env:AI_PROVIDER = "gemini"
-    $env:GEMINI_MODEL = "gemini-2.5-flash"
-    $env:OLLAMA_MODEL = "qwen3:4b"
-    python manage.py runserver
+```powershell
+git clone https://github.com/AAQ224/AI-LAB_SMART_NOTES.git
+cd AI-LAB_SMART_NOTES
 
-Start Ollama first (ollama serve if the desktop service is stopped).
-Use ollama ps during generation to inspect GPU placement. It depends on the
-machine and model. The app does not force GPU allocation.
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 
-AI_PROVIDER defaults to gemini. Each step tries Gemini once, then Ollama
-once on configuration, transport or validation failure. Set AI_PROVIDER=ollama
-for local-only use. OLLAMA_MODEL defaults to qwen3:4b. Existing overrides
-still apply. OLLAMA_URL defaults to http://localhost:11434/api/generate.
-OLLAMA_CHAT_URL defaults to the sibling /api/chat endpoint.
-GEMINI_TIMEOUT_SECONDS defaults to 20 in Auto and 60 in Gemini only.
-OLLAMA_TIMEOUT_SECONDS defaults to 180.
-Use whole seconds from 1 to 600. Invalid values use defaults. These are
-transport timeouts per request. Synchronous fallback and two-step search
-can take longer. Results and usage show the reported model version or tag
-when available, otherwise the requested ID. Tags may be mutable.
+cd NotesApp
+```
 
-Single-note answers require a JSON object with boolean found and strings
-answer and evidence. A positive answer must be copied from a verbatim note
-passage. A negative answer requires two empty strings and ends the search.
-Invalid responses trigger fallback or a verification error. Exact matching
-can reject translations or paraphrases. It cannot prove relevance or detect
-every misleading quote. Separate thought fields are ignored and marked
-reasoning or nested JSON is rejected. Review generated content before use.
+On Linux/macOS, activate the environment with `source venv/bin/activate` before entering `NotesApp`.
 
-- Open a note to summarize it or ask a question (1-500 characters after
-  trimming). Check the answer and provider. Ask about a missing detail
-  to check how the model handles gaps.
-- Generate AI Tags replaces the saved tags only after validation (3-5
-  unique normalized names, up to 64 characters each). Click a tag or
-  combine the list filter with text search. Regenerate after editing.
-- Ask My Notes (/ask/) requests a native search_notes call. The app
-  accepts one read-only search with up to 100 characters of keywords.
-  It ranks partial title and body matches by keyword count then recency,
-  passing up to five notes with the first 3000 body characters each to a separate answer
-  request. Each step can fall back independently. Only IDs from results
-  can become links. Ollama must return a real tool call. Model support
-  varies. No plain text is executed. Search can miss relevant passages.
-- AI Usage (/usage/) shows overall attempts and the latest 100 records.
-  Failures include configuration and validation errors. Durations include
-  validation. Counts use prompt/candidate tokens for Gemini and prompt
-  evaluation/evaluation counts for Ollama. Missing data shows Unavailable.
-  For optional estimates set AI_PRICES_JSON to a JSON object keyed by
-  provider (Gemini or Ollama), then exact model ID, then input and output
-  numeric USD rates per million tokens. Use verified rates only. Estimates
-  exclude separate thinking, cache or tier adjustments and are saved at
-  request time. Usage records omit prompts, responses and keys.
-- Generate Flashcards creates five temporary question/answer pairs.
-  Click each question to reveal or hide its answer.
+### 2. Configure environment variables
 
-This lab has shared notes and usage with no user isolation. Run privately.
-AI requests may send note text and questions to configured providers.
-Review generated facts and language against the original. Tags and usage metadata persist. Chats expire with the session. Tests mock AI providers and require no credentials.
+Create your own `NotesApp/.env` file. Never commit real keys.
 
-    python manage.py check
-    python manage.py makemigrations --check --dry-run
-    python manage.py test -v 2
-    git diff --check
+Example configuration (replace the placeholder locally):
+
+```dotenv
+AI_PROVIDER=gemini
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-helium
+
+OLLAMA_MODEL=qwen3:4b
+GEMINI_TIMEOUT_SECONDS=20
+OLLAMA_TIMEOUT_SECONDS=180
+```
+
+The Gemini model above is the model used during this project's development. Select a model available to your own Gemini account. The timeout values are examples; consult the current AI service configuration for mode-specific defaults and additional settings.
+
+For local-only operation, select Ollama only in the interface or configure `AI_PROVIDER=ollama`. Gemini credentials are not required to run local inference.
+
+### 3. Set up the local AI provider (optional)
+
+Install Ollama from its [official website](https://ollama.com/download), then run:
+
+```powershell
+ollama pull qwen3:4b
+ollama list
+```
+
+Make sure Ollama is running before selecting the local provider. You can inspect an active model with:
+
+```powershell
+ollama ps
+```
+
+The Qwen3 4B model was tested locally on a laptop with an Intel Core i7-9750H, 16 GB RAM, and an NVIDIA GTX 1660 Ti with 6 GB VRAM. Performance and GPU offloading depend on available hardware, runtime settings, and context size.
+
+### 4. Initialize and run Django
+
+From the `NotesApp` directory:
+
+```powershell
+python manage.py migrate
+python manage.py runserver
+```
+
+For a fresh development database, you can optionally load the original sample fixture if it is included in your checkout:
+
+```powershell
+python manage.py loaddata sample_notes
+```
+
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
+
+Frontend assets are bundled locally. When modifying frontend dependencies or styles, follow the scripts defined in the project's `package.json` and use the committed lockfile to reproduce the build.
+
+## Application Pages
+
+| Route | Description |
+| --- | --- |
+| `/` | Browse, search, and filter notes |
+| `/new/` | Create a note |
+| `/<id>/` | Read a note, chat with AI, summarize, generate tags and flashcards |
+| `/<id>/edit/` | Edit a note |
+| `/ask/` | Ask questions across notes |
+| `/usage/` | AI usage and performance dashboard |
+| `/about/` | Application information |
+
+## Development and Testing
+
+Run the following commands from `NotesApp`:
+
+```powershell
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test -v 2
+git diff --check
+```
+
+**Latest reported development result: 88 passing Django tests.**
+
+The test suite covers core note functionality, AI provider fallback, structured output validation, tool calling, evidence validation, session isolation, cache behavior, localization, and usage tracking. AI calls are mocked in automated tests to avoid external dependencies and API charges.
+
+Browser checks reported during development include responsive layouts down to 320 px, dark/light themes, RTL/LTR, conversation interactions, split-pane controls, flashcards, and offline frontend assets.
+
+## Project Organization
+
+```text
+AI-LAB_SMART_NOTES/
+├── README.md
+├── requirements.txt
+├── lesson_02/
+├── lesson_06/
+├── lesson_07/
+└── NotesApp/
+    ├── manage.py
+    ├── config/                 # Django settings and URL configuration
+    ├── ai_demo.py              # Claude API learning example
+    ├── ai_demo_gemini.py       # Gemini API learning example
+    ├── ai_demo_ollama.py       # Local inference learning example
+    └── notes/
+        ├── models.py          # Notes, tags, and AI usage
+        ├── forms.py
+        ├── urls.py
+        ├── views.py
+        ├── services/          # AI integration, search, usage tracking
+        ├── migrations/
+        ├── templates/notes/
+        ├── static/notes/
+        ├── locale/
+        └── test*.py
+```
+
+This is a simplified layout highlighting the main application modules.
+
+## Privacy, Security, and Limitations
+
+- Keep API keys in environment variables and exclude `.env` from Git.
+- AI actions use POST requests, CSRF protection, and validated inputs.
+- Search tools have read-only access to notes; note content is treated as untrusted data.
+- Usage records are designed to avoid storing note text, questions, answers, and API keys.
+- Cloud AI may receive note content or relevant excerpts. Choose Ollama only when you want to keep inference local.
+- Local inference and frontend interactions can work without an internet connection after required models and assets are installed.
+- Gemini depends on network connectivity, model availability, and API quotas; it may incur charges. Ollama response times depend on local hardware.
+- Cost estimates are only shown when appropriate rates and token counts are available.
+- The application is a local learning and portfolio project. Notes are not yet isolated by authenticated user accounts; do not deploy it publicly with sensitive information without adding access controls and production security settings.
+- AI-generated answers, tags, and flashcards may contain errors. Verify important information against the source notes.
+
+## Course and Learning Outcomes
+
+This project builds on the 19-lesson [AI Introduction](https://t-python-4-oct.github.io/AI-INTRODUCTION/) course at Tuwaiq Academy.
+
+Key learning outcomes include:
+
+- Integrating cloud and local large language models with Python and Django
+- Designing prompts, structured outputs, and real tool calls
+- Building reliable AI services with fallback, caching, and error handling
+- Grounding answers in application data and validating generated outputs
+- Tracking tokens, latency, model usage, and optional costs
+- Testing AI applications with mocked external services
+- Designing accessible, bilingual and responsive frontend experiences
+
+## Credits
+
+- Tuwaiq Academy — AI Introduction course and Smart Notes lab foundation
+- Google Gemini and Ollama — AI providers
+- Open-source UI libraries, fonts, and component references listed above
+
+Third-party libraries and assets retain their respective licenses. Refer to the repository's dependency and attribution files for the applicable notices. No blanket license for the entire lab is asserted here.
+
+## Author
+
+**Abdulrahman Abdulaziz Al-Qahtani**  
+Computer Science graduate | Full-stack Python/Django developer
+
+[GitHub — AAQ224](https://github.com/AAQ224)
