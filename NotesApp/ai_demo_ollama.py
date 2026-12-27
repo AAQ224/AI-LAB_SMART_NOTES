@@ -1,7 +1,8 @@
+import os
 import time
 import requests
 
-MODEL = "qwen3:0.6b"
+MODEL = os.getenv("OLLAMA_MODEL", "qwen3:4b")
 URL = "http://localhost:11434/api/generate"
 
 prompt = "Explain Django ORM in three simple sentences."
@@ -25,7 +26,7 @@ data = response.json()
 
 elapsed_time = time.perf_counter() - start_time
 
-print("Model:", MODEL)
+print("Model:", data.get("model", MODEL))
 print("\nResponse:")
 print(data["response"])
 
