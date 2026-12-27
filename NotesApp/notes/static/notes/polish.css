@@ -156,3 +156,8 @@ button:enabled:active,.primary:active {transform:scale(.975)}
   .deck progress::-webkit-progress-value {transition:none}
   .note::after {display:none}
 }
+
+.delete-note {position:relative;z-index:1;color:var(--error);padding:6px;display:inline-flex;background:transparent;border:0}
+#delete-dialog p {margin-block:12px;overflow-wrap:anywhere}
+#delete-dialog .danger {background:#b42641;color:white;border:0}
+.stale {color:var(--error)}

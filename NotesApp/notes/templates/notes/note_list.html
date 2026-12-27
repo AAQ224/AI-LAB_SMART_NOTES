@@ -25,7 +25,7 @@
 {% for note in notes %}
 <article class="panel note" data-tone="{{ note.pk|stringformat:'d'|last }}">
 <div class="note-meta"><svg class="badge" aria-hidden="true"><use href="#file"/></svg><time datetime="{{ note.created_at|date:'c' }}">{{ note.created_at|date:"j M Y" }}</time>
-<div class="quick"><a href="{% url 'note_edit' note.pk %}" aria-label="{% translate 'Edit' %} · {{ note.title }}" title="{% translate 'Edit' %}"><svg><use href="#pencil"/></svg></a>
+<div class="quick">{% include "notes/delete_button.html" %}<a href="{% url 'note_edit' note.pk %}" aria-label="{% translate 'Edit' %} · {{ note.title }}" title="{% translate 'Edit' %}"><svg><use href="#pencil"/></svg></a>
 <a href="{% url 'note_detail' note.pk %}" aria-label="{{ rtl|yesno:'فتح,Open' }} · {{ note.title }}" title="{{ rtl|yesno:'فتح,Open' }}"><svg><use href="#open-note"/></svg></a></div></div>
 <div><h2 dir="auto"><a href="{% url 'note_detail' note.pk %}">{{ note.title }}</a></h2>
 <p dir="auto">{{ note.body|truncatechars:180 }}</p></div>

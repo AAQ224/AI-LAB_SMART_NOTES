@@ -20,7 +20,7 @@ theme.onchange = () => {
 };
 find('#settings').onclick = () => find('dialog').showModal();
 document.addEventListener('keydown', event => {
-    if (find('dialog').open) return;
+    if (find('dialog[open]')) return;
     if (event.key === 'Escape' && compact.matches) setMenu(false);
     if (event.target.matches('input, textarea, select')) return;
     if (event.key === '/') {
@@ -64,6 +64,19 @@ function notify(message) {
     timer = setTimeout(() => toast.textContent = '', 3500);
 }
 if (toast.textContent) notify(toast.textContent);
+
+const deletion = find('#delete-dialog');
+if (deletion) {
+    document.querySelectorAll('[data-delete]').forEach(button => {
+        button.onclick = () => {
+            find('form', deletion).action = button.dataset.delete;
+            find('p', deletion).textContent = button.dataset.title;
+            deletion.showModal();
+        };
+    });
+    find('[autofocus]', deletion).onclick = () => deletion.close();
+    deletion.onclose = () => notify(deletion.dataset.cancelled);
+}
 
 function setupDeck(deck) {
     const cards = [...deck.querySelectorAll('details')];
@@ -171,8 +184,18 @@ document.querySelectorAll('[data-ai]').forEach(form => {
             if (!response.ok) throw Error();
             const page = new DOMParser().parseFromString(await response.text(), 'text/html');
             const incoming = find('#results', page);
+            if (response.redirected) {
+                location.assign(response.url);
+                return;
+            }
             if (!incoming) throw Error();
             if (find('#tags', page)) find('#tags').replaceChildren(...find('#tags', page).children);
+            if (find('.note_summarize', form)) {
+                find('#saved-summary')?.remove();
+                form.replaceChildren(...find('.note_summarize', page).form.children);
+            } else {
+                find('#saved-summary', incoming)?.remove();
+            }
             incoming.querySelectorAll('.deck').forEach(setupDeck);
             document.querySelectorAll('#results [role=alert], #history [role=alert]').forEach(alert => alert.remove());
             if (incoming.children.length) {
@@ -243,7 +266,7 @@ if (study) {
         button.onclick = () => focusPane(study.dataset.focus === button.dataset.pane ? null : button.dataset.pane);
     });
     document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && study.dataset.focus && !find('dialog').open) focusPane(null);
+        if (event.key === 'Escape' && study.dataset.focus && !find('dialog[open]')) focusPane(null);
     });
 }
 

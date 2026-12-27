@@ -11,14 +11,14 @@ Developed as part of the **AI Introduction — AI for Django Beginners** course 
 ![Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=googlegemini&logoColor=white)
 ![Ollama](https://img.shields.io/badge/Ollama-Qwen3%204B-111111?logo=ollama&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-UI-06B6D4?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-88%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-91%20passed-brightgreen)
 
 ## Features
 
 | Feature | Description |
 | --- | --- |
-| Smart Notes | Create, edit, browse, search, and filter notes by generated tags. |
-| AI Summarization | Generate a concise three-point summary in the language of the note. |
+| Smart Notes | Create, edit, delete, browse, search, and filter notes by generated tags. |
+| AI Summarization | Generate, save, and regenerate a concise three-point summary in the language of the note. |
 | Ask a Note | Ask follow-up questions in a dedicated conversation using note content and metadata as evidence. |
 | Ask My Notes | Ask questions across multiple notes using a read-only search tool and linked sources. |
 | AI Tags | Generate and validate 3–5 unique tags, then save and filter notes by those tags. |
@@ -29,6 +29,24 @@ Developed as part of the **AI Introduction — AI for Django Beginners** course 
 | Responsive Interface | Grid/list views, modern cards, collapsible navigation, split-pane conversations, and focus mode. |
 | Localization | Arabic and English interfaces with RTL/LTR layout support. |
 | Personalization | Light, dark, and system themes; locally bundled frontend assets. |
+
+## Final course requirements
+
+| # | Requirement | Verified behavior |
+| --- | --- | --- |
+| 1 | Search | Matches words in either the title or the body. |
+| 2 | Edit | Saves the changed title and body on the same note. |
+| 3 | Delete | The card and detail page open a confirmation dialog naming the note. Cancel or Escape keeps it. Only a confirmed POST with a valid CSRF token deletes it. |
+| 4 | Summarize | Saves three validated points on the note and reloads them on subsequent visits. |
+| 5 | Friendly AI errors | Localized messages explain generation failures. |
+| 6 | Ask about a note | Checks answers against the selected note and its metadata. |
+| 7 | Suggest tags | Validates suggestions and saves the note's tag relationships. |
+| 8 | Ask my notes | Searches the collection with a read-only tool and links to source notes. |
+| 9 | Student feature | Five interactive flashcards let the reader reveal answers for self-testing. |
+
+Migration `0005` adds `Note.summary` (JSON) and `summary_hash` while preserving existing notes. Run `python manage.py migrate` from `NotesApp`. Existing notes start with an empty summary. Saved summaries survive cache expiry and server restarts. Changing the body displays a warning until the summary matches the text again. **Regenerate summary** bypasses cached results. Failed generation leaves the previous summary intact.
+
+Deletion removes the note and its tag links, clears its indexed cache entries, and removes its conversation and collection turns citing it from the current session. Other notes and shared tags remain. Other browser sessions retain their own history until cleared or expired.
 
 ## AI Architecture
 
@@ -175,6 +193,7 @@ Frontend assets are bundled locally. When modifying frontend dependencies or sty
 | `/new/` | Create a note |
 | `/<id>/` | Read a note, chat with AI, summarize, generate tags and flashcards |
 | `/<id>/edit/` | Edit a note |
+| `/<id>/delete/` | Confirmed POST with CSRF protection |
 | `/ask/` | Ask questions across notes |
 | `/usage/` | AI usage and performance dashboard |
 | `/about/` | Application information |
@@ -190,7 +209,7 @@ python manage.py test -v 2
 git diff --check
 ```
 
-**Latest reported development result: 88 passing Django tests.**
+**Latest reported development result: 91 passing Django tests.**
 
 The test suite covers core note functionality, AI provider fallback, structured output validation, tool calling, evidence validation, session isolation, cache behavior, localization, and usage tracking. AI calls are mocked in automated tests to avoid external dependencies and API charges.
 

@@ -242,6 +242,11 @@ def provider_context(request):
     return {"provider_mode": mode}
 
 
+def clear_note_cache(pk):
+    index = f"notes:keys:{pk}"
+    cache.delete_many([index, *cache.get(index, [])])
+
+
 def _run(operation, content, instruction, schema, validate):
     if not content.strip():
         raise SummaryError("empty")
@@ -271,7 +276,7 @@ def _run(operation, content, instruction, schema, validate):
     if session is not None and operation in ("Summary", "Tags", "Flashcards"):
         parts = [state["scope"], fingerprint, operation, mode, env.get("AI_PRICES_JSON"), content]
         key = "notes:v2:" + sha256(json.dumps(parts, ensure_ascii=False).encode()).hexdigest()
-        cached = cache.get(key)
+        cached = None if state.get("refresh") else cache.get(key)
         if cached is not None:
             state["cached"] = True
             return cached
@@ -283,6 +288,10 @@ def _run(operation, content, instruction, schema, validate):
         result = _attempt(operation, generate, content, env, instruction, schema, validate)
         if key and not paused and not state.get("fallback"):
             cache.set(key, result, timeout=900)
+            index = f"notes:keys:{state['scope'][1]}"
+            keys = cache.get(index, set())
+            keys.add(key)
+            cache.set(index, keys, timeout=900)
         return result
 
     if mode != "ollama" and not paused:

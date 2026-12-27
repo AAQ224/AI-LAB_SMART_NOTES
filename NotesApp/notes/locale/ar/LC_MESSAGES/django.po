@@ -300,3 +300,27 @@ msgstr "تعذّر إنشاء خمس بطاقات. حاول مجددًا."
 
 msgid "No supporting information found."
 msgstr "لم نعثر على معلومات تؤيد الإجابة."
+
+msgid "Delete"
+msgstr "حذف"
+
+msgid "Delete note?"
+msgstr "حذف الملاحظة؟"
+
+msgid "This action cannot be undone."
+msgstr "لا يمكن التراجع عن الحذف."
+
+msgid "Deletion cancelled."
+msgstr "تم إلغاء الحذف."
+
+msgid "Note deleted."
+msgstr "تم حذف الملاحظة بنجاح."
+
+msgid "Regenerate summary"
+msgstr "إعادة توليد الملخص"
+
+msgid "The note has changed. Regenerate the summary to update it."
+msgstr "تغيّر نص الملاحظة. أعد توليد الملخص لتحديثه."
+
+msgid "Note changed. Please try again."
+msgstr "تغيّرت الملاحظة. حاول مجددًا."

@@ -56,5 +56,15 @@
 <dialog><form method="dialog" class="row"><h2>{% translate "Settings" %}</h2><button aria-label="{% translate "Close" %}">×</button></form>
 <label>{% translate "Appearance" %}<select id="theme"><option value="system">{% translate "System" %}</option><option value="light">{% translate "Light" %}</option><option value="dark">{% translate "Dark" %}</option></select></label>
 <p><kbd>Alt + N</kbd> {% translate "New note" %}</p><p><kbd>/</kbd> {% translate "Search" %}</p></dialog>
+{% if request.resolver_match.url_name == "note_list" or note.pk %}
+<dialog id="delete-dialog" aria-labelledby="delete-heading" data-cancelled="{% translate 'Deletion cancelled.' %}">
+<h2 id="delete-heading">{% translate "Delete note?" %}</h2>
+<p dir="auto"></p>
+<p>{% translate "This action cannot be undone." %}</p>
+<form method="post" class="row">{% csrf_token %}
+<button type="button" autofocus>{% translate "Cancel" %}</button>
+<button class="danger" name="confirm" value="yes">{% translate "Delete" %}</button>
+</form></dialog>
+{% endif %}
 <div id="toast" role="status" data-copied="{% translate "Copied" %}" data-failed="{% translate "Action failed. Please try again." %}">{% for message in messages %}{{ message }}{% endfor %}</div>
 </body></html>

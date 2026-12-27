@@ -146,5 +146,21 @@ try {
   assert(await page.locator(".scroll").evaluate(el => el.scrollWidth > el.clientWidth));
   await page.click(".hs-collapse-toggle");
   await page.waitForSelector("#plot",{state:"hidden"});
+  await page.goto(base);
+  await first.locator(".delete-note").click();
+  await page.click("#delete-dialog [autofocus]");
+  await page.locator("#toast").filter({hasText:/إلغاء/}).waitFor();
+  await page.goto(base+"/"+id+"/");
+  await page.click(".note_summarize");
+  await page.waitForSelector("#saved-summary");
+  await page.click(".note_summarize");
+  await page.waitForSelector("#busy", {state:"hidden"});
+  assert.equal(await page.locator("#saved-summary").count(),1);
+  await page.reload();
+  assert.match(await page.innerText("#saved-summary"), /Friday/);
+  await page.click(".delete-note");
+  await page.click("#delete-dialog .danger");
+  await page.waitForURL(base+"/");
+  assert.equal(await page.locator(".note").count(),5);
   assert.deepEqual(problems,[]);
 } finally { await browser.close(); }

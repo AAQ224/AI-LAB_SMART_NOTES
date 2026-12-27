@@ -27,6 +27,8 @@ class BrowserChecks(StaticLiveServerTestCase):
                 if "tools" in data:
                     return {"message": {"tool_calls": [{"function": {
                         "name": "search_notes", "arguments": {"query": "workshop"}}}]}}
+                if data["format"].get("items", {}).get("type") == "string":
+                    return {"response": json.dumps(["Workshop", "Starts", "Friday"])}
                 if data["format"]["type"] == "array":
                     return {"response": json.dumps([
                         {"question": f"When does workshop {i} start?", "answer": "Friday"}

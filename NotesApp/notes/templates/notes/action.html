@@ -1,5 +1,6 @@
 {% load i18n %}
 <form method="post" action="{% url route note.pk %}" data-ai>{% csrf_token %}
+{% if route == "note_summarize" and note.summary %}<input type="hidden" name="regenerate" value="1">{% endif %}
 <button class="feature {{ route }}"><svg aria-hidden="true"><use href="#{% if route == 'note_tags' %}label{% elif route == 'flashcards' %}cards{% else %}star{% endif %}"/></svg>
-{% if route == "note_summarize" %}{% translate "Summarize with AI" %}{% elif route == "note_tags" %}{% translate "Generate tags" %}{% else %}{% translate "Flashcards" %}{% endif %}
+{% if route == "note_summarize" %}{% if note.summary %}{% translate "Regenerate summary" %}{% else %}{% translate "Summarize with AI" %}{% endif %}{% elif route == "note_tags" %}{% translate "Generate tags" %}{% else %}{% translate "Flashcards" %}{% endif %}
 </button></form>

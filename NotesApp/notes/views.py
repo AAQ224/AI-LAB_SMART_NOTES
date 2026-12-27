@@ -14,7 +14,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .forms import NoteForm, QuestionForm
 from .models import AIUsage, Note, Tag
-from .services.ai_service import ask_notes, generate_flashcards, generate_tags, routing
+from .services.ai_service import clear_note_cache, ask_notes, generate_flashcards, generate_tags, routing
 from .services.ai_service import SummaryError, answer_note, summarize_note_with_provider
 
 
@@ -66,6 +66,7 @@ def operation(request, context):
     scope = [session.setdefault("ai_scope", token_hex(16)), note.pk if note else None,
              note.title if note else None]
     state = dict(mode=session.get("mode"), session=session, scope=scope, attempts=[])
+    state["refresh"] = "regenerate" in request.POST
     token = routing.set(state)
     start = perf_counter()
     try:
@@ -135,13 +136,42 @@ def note_detail(request, pk):
 
 
 @require_POST
+def note_delete(request, pk):
+    note = get_object_or_404(Note, pk=pk)
+    if request.POST.get("confirm") != "yes":
+        messages.info(request, _("Deletion cancelled."))
+        return redirect("note_detail", pk=pk)
+
+    note.delete()
+    clear_note_cache(pk)
+    chats = request.session.get("chats", {})
+    chats.pop(str(pk), None)
+    if "collection" in chats:
+        chats["collection"] = [
+            turn for turn in chats["collection"]
+            if not any(source["id"] == pk for source in turn.get("sources", []))
+        ]
+    request.session["chats"] = chats
+    messages.success(request, _("Note deleted."))
+    return redirect("note_list")
+
+
+@require_POST
 def note_summarize(request, pk):
     note = get_object_or_404(Note, pk=pk)
     context = {"note": note, "form": QuestionForm(),
                "history": request.session.get("chats", {}).get(str(note.pk), [])}
     try:
         with operation(request, context):
-            context["summary"], context["summary_provider"] = summarize_note_with_provider(note.body)
+            points, provider = summarize_note_with_provider(note.body)
+        updated = Note.objects.filter(pk=pk, body=note.body).update(
+            summary=points, summary_hash=note.body_hash
+        )
+        if not updated:
+            messages.warning(request, _("Note changed. Please try again."))
+            return redirect("note_list")
+        note.summary, note.summary_hash = points, note.body_hash
+        context.update(summary=points, summary_provider=provider)
     except SummaryError as exc:
         context["error"] = _("Could not summarize this note.") + " " + _(exc.messages[exc.code])
     return render(request, "notes/note_detail.html", context)

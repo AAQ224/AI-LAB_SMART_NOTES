@@ -3,7 +3,7 @@
 {% block content %}
 <div class="narrow study">
 <section id="note-pane">
-<div class="row"><a href="/">{% translate "All notes" %}</a><div class="flex">{% include "notes/focus.html" with pane="note" %}<a href="{% url 'note_edit' note.pk %}">{% translate "Edit" %}</a></div></div>
+<div class="row"><a href="/">{% translate "All notes" %}</a><div class="flex">{% include "notes/focus.html" with pane="note" %}<a href="{% url 'note_edit' note.pk %}">{% translate "Edit" %}</a>{% include "notes/delete_button.html" %}</div></div>
 <article class="panel paper">
 <time>{{ note.created_at|date:"j M Y" }}</time>
 <h1 dir="auto">{{ note.title }}</h1>

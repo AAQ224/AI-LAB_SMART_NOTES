@@ -52,7 +52,73 @@ class SummaryTests(TestCase):
         self.assertEqual(self.sdk.call_args.kwargs["http_options"]["timeout"], 20_000)
         self.post.assert_not_called()
         self.assertEqual(Note.objects.get(pk=self.note.pk).body, self.note.body)
-        self.assertNotContains(browser.get(self.detail), "AI summary")
+        self.assertContains(browser.get(self.detail), "AI summary")
+
+    def test_refresh_and_stale_summary(self):
+        from django.core.cache import cache
+
+        self.generate.return_value.text = '["a","b","c"]'
+        self.client.post(self.url)
+        self.generate.return_value.text = '["new","b","c"]'
+        self.client.post(self.url, {"regenerate": "1"})
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.summary, ["new", "b", "c"])
+        cache.clear()
+        self.assertContains(Client().get(self.detail), "<li>new</li>")
+        self.client.post(reverse("note_edit", args=[self.note.pk]),
+                         {"title": "Plan", "body": "Changed"})
+        self.assertContains(self.client.get(self.detail), "The note has changed")
+        self.generate.return_value.text = '["invalid"]'
+        result = self.client.post(self.url, {"regenerate": "1"})
+        self.assertContains(result, "Could not summarize")
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.summary, ["new", "b", "c"])
+        self.assertTrue(self.note.summary_stale)
+        self.generate.return_value.text = '["updated","b","c"]'
+        self.client.post(self.url, {"regenerate": "1"})
+        self.note.refresh_from_db()
+        self.assertFalse(self.note.summary_stale)
+        self.assertEqual(self.note.summary[0], "updated")
+
+    def test_delete_confirmation_and_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        url = reverse("note_delete", args=[self.note.pk])
+        for route in (self.detail, reverse("note_list")):
+            page = client.get(route)
+            self.assertContains(page, f'data-delete="{url}"')
+            self.assertContains(page, 'id="delete-dialog"')
+        self.assertEqual(client.get(url).status_code, 405)
+        self.assertEqual(client.post(url, {"confirm": "yes"}).status_code, 403)
+        token = client.cookies["csrftoken"].value
+        result = client.post(url, {"csrfmiddlewaretoken": token}, follow=True)
+        self.assertContains(result, "Deletion cancelled.")
+        self.assertTrue(Note.objects.filter(pk=self.note.pk).exists())
+        result = client.post(url, {"csrfmiddlewaretoken": token, "confirm": "yes"}, follow=True)
+        self.assertContains(result, "Note deleted.")
+        self.assertFalse(Note.objects.filter(pk=self.note.pk).exists())
+
+    def test_delete_isolated_data(self):
+        from django.core.cache import cache
+
+        other = Note.objects.create(title="Other", body="Keep")
+        session = self.client.session
+        session["chats"] = {str(self.note.pk): [], str(other.pk): [],
+                            "collection": [{"sources": [{"id": self.note.pk}]}]}
+        session.save()
+        self.generate.return_value.text = '["a","b","c"]'
+        for note in (other, self.note):
+            self.client.post(reverse("note_summarize", args=[note.pk]))
+        keys = cache.get(f"notes:keys:{self.note.pk}")
+        self.assertTrue(keys)
+        self.client.cookies["django_language"] = "ar"
+        result = self.client.post(reverse("note_delete", args=[self.note.pk]),
+                                  {"confirm": "yes"}, follow=True)
+        self.assertContains(result, "تم حذف الملاحظة بنجاح.")
+        self.assertEqual(self.client.session["chats"], {str(other.pk): [], "collection": []})
+        self.assertFalse(cache.get_many(keys))
+        other.refresh_from_db()
+        self.assertEqual(other.summary, ["a", "b", "c"])
+        self.assertTrue(cache.get_many(cache.get(f"notes:keys:{other.pk}")))
 
     def test_post_only(self):
         self.assertEqual(self.client.get(self.url).status_code, 405)
