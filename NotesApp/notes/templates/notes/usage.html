@@ -1,0 +1,25 @@
+{% extends "notes/base.html" %}
+{% block title %}AI Usage{% endblock %}
+{% block content %}
+<h1>AI Usage</h1>
+<p class="box">{{ successful }} successful out of {{ total }} attempts.
+  Average duration (ms) {{ average|floatformat:1|default:"Unavailable" }}</p>
+<div style="max-width:100%; overflow-x:auto" tabindex="0" role="region" aria-label="AI usage history">
+<table cellpadding="6" style="white-space:nowrap; overflow-wrap:normal">
+  <caption>Latest 100 attempts &mdash; token counts and estimated USD</caption>
+  <tr><th>Time</th><th>Operation</th><th>Provider</th><th>Model</th><th>Input</th>
+      <th>Output</th><th>ms</th><th>Status</th><th>USD</th></tr>
+  {% for row in rows %}
+    <tr>
+      <td>{{ row.created_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ row.operation }}</td><td>{{ row.provider }}</td>
+      <td>{{ row.model|default:"Unavailable" }}</td>
+      <td>{{ row.input_tokens|default_if_none:"Unavailable" }}</td>
+      <td>{{ row.output_tokens|default_if_none:"Unavailable" }}</td>
+      <td>{{ row.duration_ms }}</td><td>{{ row.success|yesno:"Success,Failed" }}</td>
+      <td>{{ row.cost_usd|default_if_none:"Unavailable" }}</td>
+    </tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}
