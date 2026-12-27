@@ -1,8 +1,10 @@
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from .forms import NoteForm
 from .models import Note
+from .services.ai_service import SummaryError, summarize_note
 
 
 def about(request):
@@ -32,6 +34,17 @@ def note_list(request):
 def note_detail(request, pk):
     note = get_object_or_404(Note, pk=pk)
     return render(request, "notes/note_detail.html", {"note": note})
+
+
+@require_POST
+def note_summarize(request, pk):
+    note = get_object_or_404(Note, pk=pk)
+    context = {"note": note}
+    try:
+        context["summary"] = summarize_note(note.body)
+    except SummaryError:
+        context["summary_error"] = "Could not summarize this note. Please try again later."
+    return render(request, "notes/note_detail.html", context)
 
 
 def note_create(request):
